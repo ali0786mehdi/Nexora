@@ -1,0 +1,60 @@
+x-runtime: &runtime
+  build: .
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/nexora
+    MONGODB_URI: mongodb://mongo:27017/nexora
+    REDIS_URL: redis://redis:6379
+    PORT: "5000"
+  restart: on-failure
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: nexora
+    volumes: ["sql:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "nexora"]
+      interval: 3s
+      retries: 25
+  mongo:
+    image: mongo:7
+    volumes: ["documents:/data/db"]
+    healthcheck:
+      test: ["CMD","mongosh","--quiet","--eval","db.adminCommand('ping').ok"]
+      interval: 5s
+      retries: 25
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server","--appendonly","yes"]
+    volumes: ["queue:/data"]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      retries: 25
+  migrate:
+    <<: *runtime
+    restart: "no"
+    command: ["./node_modules/.bin/prisma","migrate","deploy"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  app:
+    <<: *runtime
+    depends_on: &ready
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+      mongo: {condition: service_healthy}
+    ports: ["127.0.0.1:5000:5000"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:5000/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      retries: 12
+  worker:
+    <<: *runtime
+    depends_on: *ready
+    command: ["node","dist/worker.js"]
+volumes:
+  sql:
+  documents:
+  queue:

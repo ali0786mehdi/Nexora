@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nexora · Team chat</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/socket.io/socket.io.js"></script>
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <section id="welcome">
+      <form id="auth">
+        <strong class="brand"><i>N</i> Nexora</strong>
+        <h1 id="headline">Welcome back</h1>
+        <label id="handle" hidden
+          >Username<input
+            name="username"
+            autocomplete="username"
+            pattern="[A-Za-z0-9_]{3,24}"
+            placeholder="3–24 letters, numbers or _"
+        /></label>
+        <label
+          >Email<input name="email" type="email" required autocomplete="email"
+        /></label>
+        <label
+          >Password<input
+            name="password"
+            type="password"
+            minlength="8"
+            required
+            autocomplete="current-password"
+            placeholder="At least 8 characters"
+        /></label>
+        <button id="enter">Sign in</button
+        ><button type="button" class="subtle" id="toggle">
+          Create an account
+        </button>
+      </form>
+    </section>
+    <main hidden>
+      <aside>
+        <strong class="brand"><i>N</i> Nexora</strong>
+        <nav>
+          <h3>Channels</h3>
+          <form id="create">
+            <input
+              aria-label="Channel name"
+              required
+              maxlength="40"
+              pattern="[a-zA-Z0-9_\-]+"
+              placeholder="New channel"
+            /><button aria-label="Create channel">+</button>
+          </form>
+          <div id="channels"></div>
+          <h3>Direct messages</h3>
+          <div id="people"></div>
+        </nav>
+        <footer>
+          <b id="me"></b><button class="subtle" id="logout">Sign out</button>
+        </footer>
+      </aside>
+      <article>
+        <header>
+          <button id="menu" class="subtle" aria-label="Conversations">☰</button
+          ><b id="title">Conversations</b><small id="status">Connecting…</small>
+        </header>
+        <div id="feed">
+          <button hidden class="subtle" id="more">Earlier messages ↑</button>
+          <section id="messages" aria-live="polite"></section>
+          <div id="empty">
+            <i>✳</i>
+            <h2>Start a conversation</h2>
+            Choose a channel or a teammate to begin.
+          </div>
+        </div>
+        <small id="activity"></small>
+        <form id="compose" hidden>
+          <label id="attach" hidden title="Attach file"
+            >＋<input
+              type="file"
+              hidden
+              accept="image/png,image/jpeg,application/pdf" /></label
+          ><input
+            aria-label="Message"
+            maxlength="4000"
+            placeholder="Write a message…"
+            autocomplete="off"
+          /><button>Send ↑</button>
+        </form>
+      </article>
+    </main>
+    <output hidden role="alert"></output>
+  </body>
+</html>

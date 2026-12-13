@@ -21,7 +21,7 @@ Thank you for considering contributing to Nexora. This document explains how to 
 
 ### Prerequisites
 
-- Node.js v18+
+- Node.js v24+
 - Docker (recommended — runs Postgres, MongoDB, and Redis in one command)
 - Git
 
@@ -40,19 +40,19 @@ npm install
 
 # 4. Copy the example env file
 cp .env.example .env
-# Fill in your local values in .env
+# Generate a unique JWT_SECRET of at least 32 characters and set database URLs
 
 # 5. Start all databases with Docker
 docker run --name nexora-postgres \
   -e POSTGRES_PASSWORD=postgres \
   -e POSTGRES_DB=nexora \
-  -p 5432:5432 -d postgres:16
+  -p 127.0.0.1:5432:5432 -d postgres:16
 
 docker run --name nexora-mongo \
-  -p 27017:27017 -d mongo:7
+  -p 127.0.0.1:27017:27017 -d mongo:7
 
 docker run --name nexora-redis \
-  -p 6379:6379 -d redis:7-alpine
+  -p 127.0.0.1:6379:6379 -d redis:7-alpine
 
 # 6. Run migrations
 npx prisma migrate dev

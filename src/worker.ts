@@ -34,7 +34,7 @@ async function start() {
         const users = await Message.aggregate([
           {
             $match: {
-              toUserId: { $exists: true },
+              missed: true,
               createdAt: { $gte: new Date(Date.now() - 86400000) },
             },
           },

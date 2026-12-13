@@ -65,6 +65,7 @@ const schema = new mongoose.Schema({
   username: String,
   channelId: String,
   toUserId: String,
+  missed: Boolean,
   content: String,
   createdAt: { type: Date, default: Date.now },
   attachment: {
@@ -112,13 +113,11 @@ export const route =
   };
 export function verify(token: unknown) {
   try {
-    return z
-      .object({ sub: id, username: z.string(), exp: z.number() })
-      .parse(
-        jwt.verify(z.string().parse(token), env.JWT_SECRET, {
-          algorithms: ["HS256"],
-        }),
-      );
+    return z.object({ sub: id, username: z.string(), exp: z.number() }).parse(
+      jwt.verify(z.string().parse(token), env.JWT_SECRET, {
+        algorithms: ["HS256"],
+      }),
+    );
   } catch {
     throw new Failure(401, "UNAUTHORIZED", "Sign in again");
   }

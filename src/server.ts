@@ -88,6 +88,9 @@ app.get(
 const api = express.Router();
 app.use("/api/v1", api);
 api.use("/auth", auth);
+api.get("/config", (_req, res) => {
+  res.json({ uploads: !!env.S3_BUCKET });
+});
 api.use((req, res, next) => {
   try {
     res.locals.user = verify(
@@ -133,13 +136,11 @@ api.post(
       .toLowerCase()
       .regex(/^[a-z0-9_-]{1,40}$/)
       .parse(req.body.name);
-    res
-      .status(201)
-      .json(
-        await db.channel.create({
-          data: { name, members: { create: { userId: res.locals.user.sub } } },
-        }),
-      );
+    const created = await db.channel.create({
+      data: { name, members: { create: { userId: res.locals.user.sub } } },
+    });
+    io.emit("channel:new", created);
+    res.status(201).json(created);
   }),
 );
 api.post(

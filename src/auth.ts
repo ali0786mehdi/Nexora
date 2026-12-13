@@ -48,15 +48,13 @@ async function issue(
     });
   });
   const { id, username } = user;
-  res
-    .cookie("refresh", raw, { ...options, maxAge: lifetime })
-    .json({
-      user: { id, username },
-      accessToken: jwt.sign({ username }, env.JWT_SECRET, {
-        subject: id,
-        expiresIn: "15m",
-      }),
-    });
+  res.cookie("refresh", raw, { ...options, maxAge: lifetime }).json({
+    user: { id, username },
+    accessToken: jwt.sign({ username }, env.JWT_SECRET, {
+      subject: id,
+      expiresIn: "15m",
+    }),
+  });
 }
 auth.use(
   route(async (req, res) => {

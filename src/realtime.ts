@@ -102,14 +102,12 @@ export function wire(io: Server) {
       on("typing:" + action, async (data) => {
         const { channelId } = channel.parse(data);
         await member(userId, channelId);
-        socket
-          .to("channel:" + channelId)
-          .emit("typing:update", {
-            userId,
-            username,
-            channelId,
-            isTyping: action === "start",
-          });
+        socket.to("channel:" + channelId).emit("typing:update", {
+          userId,
+          username,
+          channelId,
+          isTyping: action === "start",
+        });
       });
     on("message:read", async (data) => {
       const { channelId, messageId } = channel
@@ -156,7 +154,9 @@ export function wire(io: Server) {
           username,
           content,
           attachment: await attachment(userId, key),
-          ...(direct ? { toUserId: target } : { channelId: target }),
+          ...(direct
+            ? { toUserId: target, missed: !(await online(target)) }
+            : { channelId: target }),
         });
         if (!direct)
           io.to(room).emit("message:new", { message: message.toJSON() });
@@ -164,7 +164,7 @@ export function wire(io: Server) {
           io.to([personal, "user:" + target]).emit("dm:new", {
             message: message.toJSON(),
           });
-          void notify(target, username, message.id).catch(() =>
+          void notify(target, username, message.id, message.missed).catch(() =>
             console.error(
               JSON.stringify({ event: "notification_failed", id: message.id }),
             ),
@@ -177,9 +177,14 @@ export function wire(io: Server) {
 function verifyFromSocket(s: Socket): ReturnType<typeof verify> {
   return s.data.user;
 }
-async function notify(userId: string, username: string, messageId: string) {
+async function notify(
+  userId: string,
+  username: string,
+  messageId: string,
+  missed?: boolean | null,
+) {
   await redis.publish("dm:" + userId, JSON.stringify({ username, messageId }));
-  if (!(await online(userId))) {
+  if (missed) {
     for (const name of [
       env.SMTP_URL && "mail",
       env.FIREBASE_PROJECT_ID && "push",
