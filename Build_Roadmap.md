@@ -16,9 +16,9 @@ A step-by-step execution plan for building Nexora from an empty folder to an ent
 | [Phase 1](#-phase-1--foundation-week-1) | Foundation | Week 1 | Implemented |
 | [Phase 2](#-phase-2--core-real-time-mvp-weeks-23) | Core Real-Time MVP | Weeks 2–3 | Implemented |
 | [Phase 3](#-phase-3--scaling-with-redis-week-4) | Scaling with Redis | Week 4 | Two instances tested |
-| [Phase 4](#-phase-4--background-jobs-week-5) | Background Jobs | Week 5 | Local worker tested |
-| [Phase 5](#-phase-5--files--notifications-week-6) | Files & Notifications | Week 6 | Provider verification pending |
-| [Phase 6](#-phase-6--production-hardening-week-7) | Production Hardening | Week 7 | Deployment verification pending |
+| [Phase 4](#-phase-4--background-jobs-week-5) | Background Jobs | Week 5 | Local SMTP tested |
+| [Phase 5](#-phase-5--files--notifications-week-6) | Files & Notifications | Week 6 | Storage emulator tested, live services pending |
+| [Phase 6](#-phase-6--production-hardening-week-7) | Production Hardening | Week 7 | Compose CI tested, production pending |
 
 Update the **Status** column as you go: `⬜ Not Started` → `🟨 In Progress` → `✅ Done`
 

@@ -8,7 +8,11 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { env, Failure, id, redis } from "./core";
-const client = new S3Client({ region: env.AWS_REGION });
+const client = new S3Client({
+  region: env.AWS_REGION,
+  // The browser provides the bytes later. Signing an empty-body CRC would reject the upload.
+  requestChecksumCalculation: "WHEN_REQUIRED",
+});
 const Bucket = env.S3_BUCKET;
 export async function upload(user: string, body: unknown) {
   const { mime, size } = z
