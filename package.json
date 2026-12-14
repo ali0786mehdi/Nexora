@@ -1,33 +1,60 @@
 {
   "name": "nexora",
   "version": "1.0.0",
-  "description": "Production-grade real-time chat platform - Node.js, TypeScript, Socket.io, MongoDB, PostgreSQL",
+  "description": "Real-time channel and direct messaging with Socket.IO, PostgreSQL, MongoDB and Redis",
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "prisma generate && tsc",
     "start": "node dist/server.js",
     "prisma:studio": "prisma studio",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "worker": "node dist/worker.js",
+    "test": "node --test test/*.mjs",
+    "lint": "prettier --check src public test"
   },
-  "keywords": ["chat", "socket.io", "realtime", "typescript"],
+  "keywords": [
+    "chat",
+    "socket.io",
+    "realtime",
+    "typescript"
+  ],
   "author": "Ali Mehdi Mirza",
   "license": "MIT",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "@prisma/client": "^5.20.0",
+    "@socket.io/redis-adapter": "^8.3.0",
+    "bcryptjs": "^3.0.3",
+    "bullmq": "^6.7.14",
+    "cookie": "^2.0.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
-    "express": "^4.21.0",
-    "mongoose": "^8.7.0",
-    "zod": "^3.23.8"
+    "express": "^4.22.3",
+    "firebase-admin": "^14.6.0",
+    "helmet": "^9.0.0",
+    "ioredis": "^6.1.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.4",
+    "nodemailer": "^10.6.7",
+    "prisma": "^5.20.0",
+    "socket.io": "^4.8.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.7.4",
-    "prisma": "^5.20.0",
+    "@types/nodemailer": "^8.0.2",
+    "prettier": "^3.10.2",
+    "socket.io-client": "^4.8.4",
     "tsx": "^4.19.1",
     "typescript": "^5.6.2"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

@@ -1,334 +1,62 @@
-# ⚡ Nexora
+# Nexora
 
-A production-grade real-time chat platform built with Node.js, TypeScript, Socket.io, and MongoDB.
+A real-time team chat app with a same-origin browser client, public channels and private conversations. The server uses Node.js 24, TypeScript, Express and Socket.IO.
 
-Nexora handles bidirectional communication at scale — channels, direct messages, file sharing, typing indicators, read receipts, and background job processing. Built as a portfolio project to demonstrate event-driven architecture, WebSocket scaling with Redis Pub/Sub, and async job queues.
+## Run locally
 
-![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-18+-339933?style=flat-square&logo=node.js&logoColor=white)
-![Socket.io](https://img.shields.io/badge/Socket.io-4.x-010101?style=flat-square&logo=socket.io&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-7.x-47A248?style=flat-square&logo=mongodb&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-7+-DC382D?style=flat-square&logo=redis&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)
+Install Docker with Compose v2 and Node.js 24. Run these commands from a fresh checkout. The first command creates a local environment file with a random signing secret and refuses to overwrite an existing file.
 
----
-
-## Overview
-
-Nexora is a backend-first real-time chat system. It starts with a clean MVP — register, login, send messages in real time — and progressively adds production-grade features: Redis-powered WebSocket scaling, S3 file uploads, BullMQ background jobs, and push notifications.
-
-The architecture is intentionally built to handle what breaks most chat apps at scale: multiple server instances, offline message queuing, and connection state recovery.
-
----
-
-## MVP — What ships first
-
-The MVP is a fully working real-time chat backend with these capabilities:
-
-- User registration and login with JWT authentication
-- Create and join channels (public workspaces)
-- Send and receive messages in real time via WebSocket
-- Direct messages between two users
-- Online / offline presence indicators
-- Paginated message history from MongoDB
-
-Everything above Phase 2 is a production enhancement layered on top of the MVP.
-
----
-
-## Full Feature Set
-
-| Feature | Phase | Status |
-|---------|-------|--------|
-| User auth (register, login, JWT) | 1 |  completed |
-| Channel creation and membership | 1 | completed |
-| Real-time messaging via WebSocket | 2 | ⬜ Upcoming |
-| Direct messages (DMs) | 2 | ⬜ Upcoming |
-| Online/offline presence | 2 | ⬜ Upcoming |
-| Paginated message history | 2 | ⬜ Upcoming |
-| Typing indicators | 2 | ⬜ Upcoming |
-| Read receipts | 2 | ⬜ Upcoming |
-| Redis Pub/Sub (multi-server scaling) | 3 | ⬜ Upcoming |
-| BullMQ background job queues | 4 | ⬜ Upcoming |
-| Email notifications (missed messages) | 4 | ⬜ Upcoming |
-| Cron jobs (cleanup, digest emails) | 4 | ⬜ Upcoming |
-| File and image uploads (S3) | 5 | ⬜ Upcoming |
-| Push notifications | 5 | ⬜ Upcoming |
-| Server-Sent Events (SSE) | 5 | ⬜ Upcoming |
-| Docker + docker-compose | 6 | ⬜ Upcoming |
-| Rate limiting and security hardening | 6 | ⬜ Upcoming |
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| Runtime | Node.js 18+ |
-| Language | TypeScript 5.x |
-| Framework | Express.js |
-| Real-time | Socket.io 4.x |
-| Database | MongoDB 7 + Mongoose |
-| Cache / Scaling | Redis 7 (Pub/Sub + sessions) |
-| Job Queue | BullMQ |
-| File Storage | AWS S3 / Cloudinary |
-| Email | Nodemailer |
-| Auth | JWT (access + refresh tokens) |
-| Validation | Zod |
-| Containerization | Docker + docker-compose |
-
-### Why MongoDB here and not PostgreSQL?
-
-Chat messages are an append-only, schema-flexible workload. MongoDB's document model fits naturally — a message is a self-contained document with its sender, timestamps, reactions, and thread metadata all in one place. Relational joins across millions of messages per day are expensive; MongoDB aggregation pipelines handle analytics on this shape of data much more efficiently.
-
-PostgreSQL handles users, channels, and memberships (structured, relational data). MongoDB handles messages (high-volume, document-shaped data). This project intentionally uses both so you learn when to pick which database.
-
----
-
-## Architecture
-
-```
-Client (any frontend / Postman / wscat)
-        │
-        ▼
-  ┌─────────────────────────────┐
-  │    Express HTTP Server      │  ← REST: auth, channels, history
-  │    Socket.io WS Server      │  ← WebSocket: messages, presence
-  └────────────┬────────────────┘
-               │
-       ┌───────┴────────┐
-       ▼                ▼
-  PostgreSQL          MongoDB
-  (users,            (messages,
-   channels,          reactions,
-   memberships)       threads)
-       │
-       ▼
-     Redis
-  ┌────────────────────────────┐
-  │  Pub/Sub  │  Sessions      │  ← scales WebSockets across
-  │           │  BullMQ queues │    multiple server instances
-  └────────────────────────────┘
-               │
-               ▼
-          BullMQ Workers
-  (email notifications, cleanup crons,
-   push notifications, offline queuing)
+```sh
+node -e "const fs=require('node:fs');fs.writeFileSync('.env',fs.readFileSync('.env.example','utf8').replace('JWT_SECRET=', 'JWT_SECRET='+require('node:crypto').randomBytes(48).toString('hex')),{flag:'wx'})"
+docker compose up --build
 ```
 
----
+Open [localhost:5000](http://localhost:5000) in two separate browser profiles. Create two accounts, create a channel in the first profile and choose Join in the second. Send a message, then select a teammate to start a private chat. Reload to check persistence. The readiness endpoint is [GET /api/health](http://localhost:5000/api/health).
 
-## Project Structure
+Compose starts PostgreSQL, MongoDB and Redis, applies the Prisma migration, and starts the app and worker. Only the app port is published on loopback. Stop with `docker compose down`. Named volumes retain local data.
 
-```
-nexora/
-├── prisma/
-│   ├── migrations/
-│   └── schema.prisma          # Users, channels, memberships
-├── src/
-│   ├── config/
-│   │   └── env.ts             # Zod-validated environment config
-│   ├── lib/
-│   │   ├── prisma.ts          # PostgreSQL client singleton
-│   │   ├── mongoose.ts        # MongoDB connection
-│   │   └── redis.ts           # Redis client singleton (Phase 3)
-│   ├── models/
-│   │   └── message.model.ts   # Mongoose message schema
-│   ├── routes/
-│   │   ├── health.routes.ts
-│   │   ├── auth.routes.ts     # register, login, logout
-│   │   └── channel.routes.ts  # CRUD for channels
-│   ├── controllers/
-│   │   ├── auth.controller.ts
-│   │   └── channel.controller.ts
-│   ├── middleware/
-│   │   ├── auth.middleware.ts  # JWT verify
-│   │   └── error.middleware.ts
-│   ├── socket/
-│   │   ├── index.ts            # Socket.io server setup
-│   │   ├── handlers/
-│   │   │   ├── message.handler.ts
-│   │   │   ├── presence.handler.ts
-│   │   │   └── typing.handler.ts
-│   │   └── events.ts           # Event name constants
-│   ├── queues/                  # Phase 4 — BullMQ
-│   │   ├── email.queue.ts
-│   │   └── notification.queue.ts
-│   ├── workers/                 # Phase 4 — job processors
-│   │   └── email.worker.ts
-│   ├── app.ts
-│   └── server.ts
-├── .env.example
-├── .gitignore
-├── docker-compose.yml           # Phase 6
-├── Dockerfile                   # Phase 6
-├── tsconfig.json
-├── package.json
-└── README.md
+## Development and tests
+
+With separate local PostgreSQL, MongoDB and Redis services, set the URLs in .env and use the following commands.
+
+```sh
+npm ci
+npm run build
+npx prisma migrate deploy
+npm start
 ```
 
----
+Run `npm run worker` in a second terminal. Use `npm run dev` for server hot reload. Run `npm run lint` for formatting checks. Run `npm test` against a disposable running stack. Tests create accounts and messages. Set BASE_URL to override http://127.0.0.1:5000 and SECOND_URL to exercise a second instance sharing all databases, Redis and JWT_SECRET. The optional browser smoke test uses Python Playwright and Chromium.
 
-## Getting Started
+## Interfaces
 
-### Prerequisites
+All REST routes below use /api/v1. Send JSON and an Authorization bearer token except for authentication. Access tokens last 15 minutes. Refresh cookies are HTTP-only, same-site, rotated on use and valid for seven days. Logout revokes the current refresh cookie. Existing access tokens expire independently.
 
-- Node.js v18+
-- MongoDB 7 (or Docker)
-- PostgreSQL 16 (or Docker)
-- Redis 7 (or Docker)
+| Route | Purpose |
+|---|---|
+| POST /auth/register | username, email, password. Usernames are lowercase, 3–24 letters, digits or underscores. Passwords require 8 characters and at most 72 UTF-8 bytes. |
+| POST /auth/login | email and password |
+| POST /auth/refresh or /auth/logout | Use the refresh cookie |
+| GET /users or /channels | Directory with presence or public channels with membership |
+| POST /channels or /channels/:id/join | Create with name or join by ID |
+| GET /channels/:id/messages or /dm/:id/messages | Newest first. Use the peer ID for DMs. Pass nextCursor as cursor and limit from 1 to 100. |
+| GET /channels/:id/receipts | Per-member last-read timestamps |
+| GET /events | Authenticated DM alerts via SSE. Use streaming fetch with a bearer header. |
+| POST /uploads or GET /attachments/:id | Request a signed upload with mime and size or a signed download by message ID |
+| POST or DELETE /devices | Register or remove an FCM token using the token field |
 
-Quickest setup — spin everything with Docker:
+Connect Socket.IO with auth.token set to the access token. Subscribe with channel:join after obtaining membership. Send message:send with channelId and content, or dm:send with toUserId and content. Include an optional uploaded key. Acknowledgements carry ok and result or code and message. Listen for message:new, dm:new, presence:update and typing:update. Send typing:start, typing:stop and channel:leave with channelId. Use message:read with channelId and messageId.
 
-```bash
-# PostgreSQL (users, channels)
-docker run --name nexora-postgres \
-  -e POSTGRES_PASSWORD=postgres \
-  -e POSTGRES_DB=nexora \
-  -p 5432:5432 -d postgres:16
+## Operations
 
-# MongoDB (messages)
-docker run --name nexora-mongo \
-  -p 27017:27017 -d mongo:7
+PostgreSQL stores users, hashed refresh sessions, memberships and device registrations. MongoDB stores message documents indexed by conversation and ObjectId. Redis provides the Socket.IO adapter, expiring presence entries and BullMQ jobs. History is authoritative after a disconnect. Live broadcasts and notification enqueueing are separate from database writes. A crash between them may delay visibility or lose a notification. There is no exactly-once delivery guarantee.
 
-# Redis (pub/sub, queues)
-docker run --name nexora-redis \
-  -p 6379:6379 -d redis:7-alpine
-```
+Optional services are disabled by default. Configure only the integrations you use.
 
-### Installation
+- Set SMTP_URL and MAIL_FROM to enable offline DM mail and daily summaries of messages received while offline. The worker also purges expired sessions hourly. JOB_ATTEMPTS defaults to five with exponential backoff.
+- Set FIREBASE_PROJECT_ID and supply application default credentials to the worker. An FCM-capable client must register device tokens. The included web client uses sockets.
+- Set S3_BUCKET and AWS_REGION with AWS credentials available to the server. Use a private bucket with scoped read/write access. Allow browser PUT from CLIENT_URL with Content-Type and If-None-Match headers in bucket CORS. Signed uploads last five minutes. PNG, JPEG and PDF metadata are checked against the object. MAX_BYTES defaults to 5 MiB. Content scanning and orphan cleanup require separate configuration.
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/ali0786mehdi/nexora.git
-cd nexora
+Compose is for local development. Before internet deployment, use managed secrets and authenticated databases, HTTPS with NODE_ENV=production and the exact HTTPS CLIENT_URL, monitored workers, backups and provider tests. Configure trusted proxy addresses for your actual ingress before relying on per-IP limits. Load and failure testing remain necessary. See [the original roadmap](Build_Roadmap.md) and [requirements](Nexora_SRS.docx).
 
-# 2. Install dependencies
-npm install
-
-# 3. Copy and fill environment variables
-cp .env.example .env
-
-# 4. Run database migrations
-npx prisma migrate dev
-
-# 5. Start the development server
-npm run dev
-```
-
-### Environment Variables
-
-**Phase 1 (foundation)**
-
-```env
-NODE_ENV=development
-PORT=5000
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/nexora?schema=public"
-MONGODB_URI="mongodb://localhost:27017/nexora"
-```
-
-**Added in later phases**
-
-```env
-# Phase 2 — JWT auth
-JWT_ACCESS_SECRET=
-JWT_REFRESH_SECRET=
-JWT_ACCESS_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=7d
-
-# Phase 3 — Redis
-REDIS_URL=redis://localhost:6379
-
-# Phase 4 — Email (BullMQ jobs)
-SMTP_HOST=
-SMTP_PORT=587
-SMTP_USER=
-SMTP_PASS=
-EMAIL_FROM=
-
-# Phase 5 — File uploads
-AWS_ACCESS_KEY_ID=
-AWS_SECRET_ACCESS_KEY=
-AWS_REGION=
-S3_BUCKET_NAME=
-
-# Phase 6 — CORS
-CLIENT_URL=http://localhost:3000
-```
-
-### Available Scripts
-
-```bash
-npm run dev            # Dev server with hot reload (tsx watch)
-npm run build          # Compile TypeScript → dist/
-npm run start          # Run compiled output (production)
-npm run prisma:studio  # Visual database browser
-```
-
----
-
-## API Reference
-
-### Health
-
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| `GET` | `/api/health` | None | Server + database status |
-
-### Auth — Phase 1
-
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| `POST` | `/api/v1/auth/register` | None | Register new user |
-| `POST` | `/api/v1/auth/login` | None | Login, returns token pair |
-| `POST` | `/api/v1/auth/logout` | Bearer | Revoke refresh token |
-| `POST` | `/api/v1/auth/refresh` | Cookie | Rotate access token |
-
-### Channels — Phase 1
-
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| `POST` | `/api/v1/channels` | Bearer | Create a channel |
-| `GET` | `/api/v1/channels` | Bearer | List all public channels |
-| `POST` | `/api/v1/channels/:id/join` | Bearer | Join a channel |
-| `GET` | `/api/v1/channels/:id/messages` | Bearer | Paginated message history |
-
-### WebSocket Events — Phase 2
-
-**Client → Server (emit)**
-
-| Event | Payload | Description |
-|-------|---------|-------------|
-| `message:send` | `{ channelId, content }` | Send a message to a channel |
-| `dm:send` | `{ toUserId, content }` | Send a direct message |
-| `typing:start` | `{ channelId }` | Broadcast typing started |
-| `typing:stop` | `{ channelId }` | Broadcast typing stopped |
-| `channel:join` | `{ channelId }` | Subscribe to a channel room |
-| `channel:leave` | `{ channelId }` | Unsubscribe from a channel room |
-
-**Server → Client (on)**
-
-| Event | Payload | Description |
-|-------|---------|-------------|
-| `message:new` | `{ message }` | New message in a channel |
-| `dm:new` | `{ message }` | Incoming direct message |
-| `typing:update` | `{ userId, channelId, isTyping }` | Someone is typing |
-| `presence:update` | `{ userId, status }` | User online/offline change |
-| `error` | `{ message }` | Server-side socket error |
-
----
-
-## Build Phases
-
-- [x] **Phase 1 — Foundation:** Express, TypeScript, PostgreSQL + Prisma, MongoDB + Mongoose, env validation, health check
-- [ ] **Phase 2 — Core real-time (MVP):** Socket.io, channel messaging, DMs, typing indicators, read receipts, presence, message history pagination
-- [ ] **Phase 3 — Scaling:** Redis Pub/Sub adapter for Socket.io, Redis session store, multi-server support
-- [ ] **Phase 4 — Background jobs:** BullMQ queues, email notifications for missed messages, cron cleanup jobs
-- [ ] **Phase 5 — Files & notifications:** S3 file/image uploads, push notifications, Server-Sent Events
-- [ ] **Phase 6 — Production:** Dockerfile, docker-compose, rate limiting, security hardening
-
----
-
-## License
-
-MIT © [Ali Mehdi Mirza](https://github.com/ali0786mehdi)
+MIT · Ali Mehdi Mirza

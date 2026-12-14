@@ -1,0 +1,265 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: #f4f6fb;
+  color: #172440;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 14px;
+}
+input {
+  background: #f5f6fa;
+  border: 1px solid #dfe3ec;
+  min-width: 0;
+  width: 100%;
+}
+button,
+#attach {
+  cursor: pointer;
+  background: #5146d9;
+  color: white;
+  font-weight: 600;
+}
+button:hover {
+  filter: brightness(0.9);
+}
+button:disabled {
+  opacity: 0.6;
+}
+.subtle {
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+}
+.subtle:hover {
+  background: #8596bf22;
+}
+#welcome {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  background: radial-gradient(ellipse at top, #e1defd, transparent 65%);
+}
+#auth {
+  width: min(92%, 400px);
+  background: white;
+  padding: 36px;
+  border-radius: 22px;
+  box-shadow: 0 16px 60px #202c5d10;
+  display: grid;
+  gap: 16px;
+}
+#auth input {
+  margin-top: 5px;
+}
+label {
+  font-size: 14px;
+  font-weight: 600;
+}
+h1 {
+  margin: 10px 0 0;
+  letter-spacing: -1px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 22px;
+  letter-spacing: -0.8px;
+}
+i {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: #6054ea;
+  color: white;
+  font-weight: 900;
+}
+main {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: 268px 1fr;
+  background: white;
+}
+aside,
+article {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+aside {
+  padding: 22px 16px 12px;
+  background: #151d35;
+  color: #eef0ff;
+}
+nav,
+#feed {
+  flex: 1;
+  overflow: auto;
+}
+nav button {
+  width: 100%;
+  text-align: left;
+  background: none;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+nav button:hover,
+nav .active {
+  background: #343959;
+  color: white;
+}
+nav .unread {
+  box-shadow: inset 4px 0 #86e6c5;
+}
+h3 {
+  margin: 28px 10px 10px;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: #a7b3ce;
+  text-transform: uppercase;
+}
+#create,
+#compose,
+footer,
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#create {
+  margin-bottom: 10px;
+}
+#create button {
+  width: auto;
+  background: #5146d9;
+}
+#create input {
+  background: #202a47;
+  border-color: #343c56;
+}
+#create input::placeholder {
+  color: #b0bdd5;
+}
+footer,
+header {
+  justify-content: space-between;
+  padding: 14px;
+  border-top: 1px solid #ffffff22;
+}
+footer b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+header {
+  font-size: 18px;
+  border-bottom: 1px solid #eef0f6;
+  padding: 20px 5%;
+  overflow-wrap: anywhere;
+}
+small,
+time {
+  font-size: 12px;
+  color: #65728e;
+  font-weight: 400;
+}
+#feed {
+  padding: 20px 5%;
+}
+#empty {
+  text-align: center;
+  margin-top: 18vh;
+  color: #67718a;
+}
+h2 {
+  color: #1d2841;
+  margin-bottom: 4px;
+}
+#messages div {
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+p {
+  margin: 3px 0;
+  white-space: pre-wrap;
+}
+time {
+  margin-left: 10px;
+}
+#compose {
+  margin: 0 5% 26px;
+  border: 1px solid #dce1ee;
+  padding: 7px;
+  border-radius: 14px;
+}
+#compose input {
+  background: white;
+  border: none;
+  flex: 1;
+}
+#activity {
+  min-height: 25px;
+  margin-left: 5%;
+}
+#attach {
+  padding: 5px 10px;
+  background: #edf0ff;
+  color: #5146d9;
+  border-radius: 8px;
+  font-size: 19px;
+}
+output {
+  position: fixed;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: #91243b;
+  color: white;
+}
+#menu {
+  display: none;
+}
+@media (max-width: 680px) {
+  main {
+    display: block;
+  }
+  article {
+    height: 100%;
+  }
+  aside {
+    position: fixed;
+    inset: 0 12% 0 0;
+    z-index: 1;
+    display: none;
+  }
+  main.open aside {
+    display: flex;
+  }
+  #menu {
+    display: block;
+  }
+  header {
+    padding: 10px;
+  }
+  #compose {
+    margin: 0 10px 14px;
+  }
+}
