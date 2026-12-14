@@ -28,6 +28,21 @@ npm start
 
 Run `npm run worker` in a second terminal. Use `npm run dev` for server hot reload. Run `npm run lint` for formatting checks. Run `npm test` against a disposable running stack. Tests create accounts and messages. Set BASE_URL to override http://127.0.0.1:5000 and SECOND_URL to exercise a second instance sharing all databases, Redis and JWT_SECRET. The optional browser smoke test uses Python Playwright and Chromium.
 
+## Load and recovery checks
+
+GitHub Actions runs a six-client, 72-message burst across two app containers. It checks message delivery for every connected client and reports p95 acknowledgement latency. It then stops the primary app, verifies continued delivery on the secondary, restarts the primary, and checks that acknowledged messages are in history and live delivery resumes. The databases and Redis stay online for this scenario.
+
+To repeat this check on a disposable local Compose stack, start the stack as above and run:
+
+```sh
+npm ci
+docker compose run -d --no-deps --name nexora-check-second -p 127.0.0.1:5001:5000 app
+NEXORA_DISPOSABLE_STACK=1 node test/operations/recovery.mjs
+docker rm -f nexora-check-second
+```
+
+The test stops the primary app temporarily and creates six users, a channel, and test messages. Use fresh test data and wait for both health endpoints to respond before running it. The burst is a regression check. Production capacity, load-balancer routing, and database or Redis outages need separate verification.
+
 ## Interfaces
 
 All REST routes below use /api/v1. Send JSON and an Authorization bearer token except for authentication. Access tokens last 15 minutes. Refresh cookies are HTTP-only, same-site, rotated on use and valid for seven days. Logout revokes the current refresh cookie. Existing access tokens expire independently.
