@@ -28,6 +28,10 @@ jobs:
         env:
           SECOND_URL: http://127.0.0.1:5001
         run: npm test
+      - name: Verify message burst and single-instance recovery
+        env:
+          NEXORA_DISPOSABLE_STACK: "1"
+        run: node test/operations/recovery.mjs
       - name: Browser smoke test
         run: |
           python -m pip install playwright
