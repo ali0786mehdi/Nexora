@@ -15,12 +15,13 @@ import {
   redis,
   jobs,
 } from "./core";
-import { attachment } from "./uploads";
+import { persistMessage } from "./messages";
 
 const channel = z.object({ channelId: id });
 const body = z.object({
   content: z.string().trim().max(4000).default(""),
   key: z.string().min(1).max(100).optional(),
+  clientMessageId: id.transform((key) => key.toLowerCase()).optional(),
 });
 export const online = async (uid: string) =>
   (await redis.zcount("presence:" + uid, Date.now(), "+inf")) > 0;
@@ -134,7 +135,7 @@ export function wire(io: Server) {
     });
     for (const direct of [false, true])
       on(direct ? "dm:send" : "message:send", async (data) => {
-        const { content, key } = body.parse(data);
+        const { content, key, clientMessageId } = body.parse(data);
         if (!content && !key)
           throw new Failure(400, "EMPTY", "Enter a message");
         const target = direct
@@ -148,20 +149,25 @@ export function wire(io: Server) {
             throw new Failure(400, "USER", "Invalid recipient");
         } else await member(userId, target);
         const room = direct ? dm(userId, target) : "channel:" + target;
-        const message = await Message.create({
+        const { message, created } = await persistMessage({
           room,
           senderId: userId,
           username,
           content,
-          attachment: await attachment(userId, key),
-          ...(direct
-            ? { toUserId: target, missed: !(await online(target)) }
-            : { channelId: target }),
+          key,
+          clientMessageId,
+          destination: direct ? { toUserId: target } : { channelId: target },
+          missed: direct ? async () => !(await online(target)) : undefined,
         });
-        if (!direct)
-          io.to(room).emit("message:new", { message: message.toJSON() });
-        else {
-          io.to([personal, "user:" + target]).emit("dm:new", {
+        const incoming = direct ? "dm:new" : "message:new";
+        if (!created) {
+          // Only echo to the requesting socket so it can recover a lost
+          // acknowledgement. Peers and notification jobs are not repeated.
+          socket.emit(incoming, { message: message.toJSON() });
+        } else if (!direct) {
+          io.to(room).emit(incoming, { message: message.toJSON() });
+        } else {
+          io.to([personal, "user:" + target]).emit(incoming, {
             message: message.toJSON(),
           });
           void notify(target, username, message.id, message.missed).catch(() =>

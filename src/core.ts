@@ -62,6 +62,7 @@ export const jobs = new Queue("notifications", {
 const schema = new mongoose.Schema({
   room: { type: String, required: true },
   senderId: { type: String, required: true },
+  clientMessageId: String,
   username: String,
   channelId: String,
   toUserId: String,
@@ -76,6 +77,17 @@ const schema = new mongoose.Schema({
     default: undefined,
   },
 });
+// Legacy clients may omit the retry key. A partial unique index preserves
+// those documents and enforces one keyed message per authenticated sender,
+// even when two app instances accept the same request concurrently.
+schema.index(
+  { senderId: 1, clientMessageId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { clientMessageId: { $type: "string" } },
+    name: "sender_client_message_unique",
+  },
+);
 schema.index({ room: 1, _id: -1 });
 schema.index({ toUserId: 1, createdAt: -1 });
 export const Message = mongoose.model("Message", schema);

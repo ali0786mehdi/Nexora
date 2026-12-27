@@ -30,7 +30,7 @@ Run `npm run worker` in a second terminal. Use `npm run dev` for server hot relo
 
 ## Load and recovery checks
 
-GitHub Actions runs a six-client, 72-message burst across two app containers. It checks message delivery for every connected client and reports p95 acknowledgement latency. It then stops the primary app, verifies continued delivery on the secondary, restarts the primary, and checks that acknowledged messages are in history and live delivery resumes. The databases and Redis stay online for this scenario.
+GitHub Actions runs a six-client, 72-message burst across two app containers. It checks message delivery for every connected client and reports p95 acknowledgement latency. It then stops the primary app, retries a keyed send on the secondary with the same message ID, verifies continued delivery, restarts the primary, and checks that history has no duplicate and live delivery resumes. Integration tests also cover concurrent channel and DM retries, conflicting payloads, sender isolation and lost acknowledgements without repeated SSE alerts. The browser smoke test discards an acknowledgement and retries the unchanged draft. The databases and Redis stay online for this scenario.
 
 To repeat this check on a disposable local Compose stack, start the stack as above and run:
 
@@ -60,11 +60,17 @@ All REST routes below use /api/v1. Send JSON and an Authorization bearer token e
 | POST /uploads or GET /attachments/:id | Request a signed upload with mime and size or a signed download by message ID |
 | POST or DELETE /devices | Register or remove an FCM token using the token field |
 
-Connect Socket.IO with auth.token set to the access token. Subscribe with channel:join after obtaining membership. Send message:send with channelId and content, or dm:send with toUserId and content. Include an optional uploaded key. Acknowledgements carry ok and result or code and message. Listen for message:new, dm:new, presence:update and typing:update. Send typing:start, typing:stop and channel:leave with channelId. Use message:read with channelId and messageId.
+Connect Socket.IO with auth.token set to the access token. Subscribe with channel:join after obtaining membership. Send message:send with channelId and content, or dm:send with toUserId and content. Include an optional uploaded key and a clientMessageId (UUID). Acknowledgements carry ok and result or code and message. Listen for message:new, dm:new, presence:update and typing:update. Send typing:start, typing:stop and channel:leave with channelId. Use message:read with channelId and messageId.
+
+### Retrying a send
+
+Generate one clientMessageId per logical message and reuse it on every retry, including after a reconnect or a lost acknowledgement. The server enforces uniqueness over the authenticated sender and UUID in MongoDB. A retry with the same conversation, trimmed content and attachment key returns the original message ID and echoes the persisted message only to the requesting socket; it does not broadcast to the recipient or enqueue a second notification. Reusing the key for different content, attachments or a conversation returns IDEMPOTENCY_CONFLICT. Different users can use the same UUID independently. Authorization is still checked on every attempt. Clients without a UUID remain supported but their sends cannot be deduplicated.
+
+The web client retains the UUID and completed upload receipt while the unchanged draft is retried within the same page session. Editing the draft, switching chats, or reloading the page discards that pending send. If an attachment expires before persistence, reselect it to start a new draft. Check history before starting a new logical message when the previous result is unknown.
 
 ## Operations
 
-PostgreSQL stores users, hashed refresh sessions, memberships and device registrations. MongoDB stores message documents indexed by conversation and ObjectId. Redis provides the Socket.IO adapter, expiring presence entries and BullMQ jobs. History is authoritative after a disconnect. Live broadcasts and notification enqueueing are separate from database writes. A crash between them may delay visibility or lose a notification. There is no exactly-once delivery guarantee.
+PostgreSQL stores users, hashed refresh sessions, memberships and device registrations. MongoDB stores message documents indexed by conversation and ObjectId, with a partial unique sender/retry-key index initialized before accepting traffic. Existing unkeyed documents are unaffected. Upgrade all app instances before relying on retry safety across the cluster; older instances do not implement the keyed send contract. Redis provides the Socket.IO adapter, expiring presence entries and BullMQ jobs. History is authoritative after a disconnect. Live broadcasts and notification enqueueing are separate from database writes. A crash between them may delay visibility or lose a notification. There is no exactly-once delivery guarantee.
 
 Optional services are disabled by default. Configure only the integrations you use.
 

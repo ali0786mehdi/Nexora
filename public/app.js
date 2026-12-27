@@ -14,7 +14,8 @@ let token,
   register = false,
   typingTimer,
   activityTimer,
-  errorTimer;
+  errorTimer,
+  pendingSend;
 const unread = new Set();
 const node = (tag, text) => {
   const el = document.createElement(tag);
@@ -181,7 +182,8 @@ $("#create").onsubmit = (e) => {
 async function select(chat) {
   if (active?.kind === "channels" && active.id !== chat.id)
     socket.emit("channel:leave", { channelId: active.id });
-  if (active?.id !== chat.id) {
+  if (active?.id !== chat.id || active?.kind !== chat.kind) {
+    pendingSend = undefined;
     input.value = "";
     file.value = "";
   }
@@ -209,7 +211,7 @@ async function historyPage(chat, before) {
   );
   if (active !== chat) return;
   const height = feed.scrollHeight;
-  for (const m of data.messages) render(m, true);
+  for (const m of data.messages) render(m);
   cursor = data.nextCursor;
   $("#more").hidden = !cursor;
   feed.scrollTop = before ? feed.scrollHeight - height : feed.scrollHeight;
@@ -228,11 +230,11 @@ function receive({ message: m }) {
     highlight();
     return;
   }
-  render(m, false);
+  render(m);
   feed.scrollTop = feed.scrollHeight;
   read(m);
 }
-function render(m, prepend) {
+function render(m) {
   if (document.getElementById(m._id)) return;
   const row = node("div", "");
   row.id = m._id;
@@ -248,9 +250,21 @@ function render(m, prepend) {
     );
     row.append(link);
   }
-  $("#messages")[prepend ? "prepend" : "append"](row);
+  // History and live messages (including a replay to the sender) can
+  // arrive in either order. Keep the same ObjectId order as history.
+  const list = $("#messages");
+  let low = 0,
+    high = list.children.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (list.children[mid].id < m._id) low = mid + 1;
+    else high = mid;
+  }
+  list.insertBefore(row, list.children[low] || null);
 }
 input.oninput = () => {
+  if (pendingSend && pendingSend.content !== input.value.trim())
+    pendingSend = undefined;
   if (active.kind !== "channels") return;
   const data = { channelId: active.id };
   if (!typingTimer) socket.emit("typing:start", data);
@@ -260,7 +274,11 @@ input.oninput = () => {
     typingTimer = null;
   }, 1300);
 };
-file.onchange = () => ($("#activity").textContent = file.files[0]?.name || "");
+file.onchange = () => {
+  if (pendingSend && pendingSend.item !== file.files[0])
+    pendingSend = undefined;
+  $("#activity").textContent = file.files[0]?.name || "";
+};
 composer.onsubmit = (e) => {
   e.preventDefault();
   const chat = active,
@@ -268,11 +286,29 @@ composer.onsubmit = (e) => {
     item = file.files[0];
   if (!content && !item) return;
   const button = $("#compose button");
+  if (button.disabled) return;
+  // One retry key per unchanged draft, not per network attempt. Keep the
+  // completed upload key as well, so retries refer to the same payload.
+  if (
+    !pendingSend ||
+    pendingSend.chat.id !== chat.id ||
+    pendingSend.chat.kind !== chat.kind ||
+    pendingSend.content !== content ||
+    pendingSend.item !== item
+  ) {
+    pendingSend = {
+      chat,
+      content,
+      item,
+      clientMessageId: crypto.randomUUID(),
+      key: undefined,
+    };
+  }
+  const attempt = pendingSend;
   button.disabled = true;
   run(async () => {
     try {
-      let key;
-      if (item) {
+      if (item && !attempt.key) {
         const upload = await api("uploads", {
           size: item.size,
           mime: item.type,
@@ -283,14 +319,20 @@ composer.onsubmit = (e) => {
           body: item,
         });
         if (!res.ok) throw new Error("Upload failed");
-        key = upload.key;
+        attempt.key = upload.key;
       }
       if (active !== chat) return;
+      const data = {
+        content,
+        key: attempt.key,
+        clientMessageId: attempt.clientMessageId,
+      };
       if (chat.kind === "channels")
-        await emit("message:send", { channelId: chat.id, content, key });
-      else await emit("dm:send", { toUserId: chat.id, content, key });
-      if (active === chat) {
-        if (input.value.trim() === content) input.value = "";
+        await emit("message:send", { channelId: chat.id, ...data });
+      else await emit("dm:send", { toUserId: chat.id, ...data });
+      if (pendingSend === attempt) {
+        pendingSend = undefined;
+        input.value = "";
         file.value = "";
         $("#activity").textContent = "";
         input.focus();
