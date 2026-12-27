@@ -1,7 +1,7 @@
 """Run with Python Playwright against a disposable local stack."""
 import os
 from uuid import uuid4
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 def smoke(browser):
@@ -43,9 +43,8 @@ def smoke(browser):
     first.get_by_text("Simulated lost acknowledgement").wait_for()
     assert first.get_by_label("Message", exact=True).input_value() == "Testing chat"
     first.click("#compose button")
-    first.wait_for_function(
-        """document.querySelector('#compose input:not([type=file])').value === ''"""
-    )
+    expect(first.get_by_label("Message", exact=True)).to_have_value("")
+    expect(first.get_by_text("Testing chat", exact=True)).to_have_count(1)
     assert second.get_by_text("Testing chat", exact=True).count() == 1
     # Check persistence as well as duplicate suppression in the DOM.
     second.reload()
