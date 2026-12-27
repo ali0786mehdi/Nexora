@@ -70,8 +70,8 @@ async function emit(peer, event, data) {
   return ack.result;
 }
 
-async function send(peer, channelId, content) {
-  return emit(peer, "message:send", { channelId, content });
+async function send(peer, channelId, content, clientMessageId = randomUUID()) {
+  return emit(peer, "message:send", { channelId, content, clientMessageId });
 }
 
 async function run() {
@@ -151,10 +151,12 @@ async function run() {
     "ms",
   );
 
+  const retryKey = randomUUID();
   const beforeStop = await send(
     peers[0],
     channelId,
     "acknowledged before shutdown",
+    retryKey,
   );
   let duringStop;
   try {
@@ -166,6 +168,20 @@ async function run() {
       "primary socket disconnect",
     );
     assert.equal(peers[1].socket.connected, true);
+    // The same sender can retry an acknowledged write via the surviving app.
+    // This mimics an acknowledgement that the original client never observed.
+    const retryPeer = await connect(secondary, accounts[0].accessToken);
+    assert.equal(
+      await send(
+        retryPeer,
+        channelId,
+        "acknowledged before shutdown",
+        retryKey,
+      ),
+      beforeStop,
+    );
+    retryPeer.socket.close();
+
     duringStop = await send(
       peers[1],
       channelId,
@@ -201,7 +217,7 @@ async function run() {
     "delivery to the restarted instance",
   );
   console.log(
-    "Surviving instance delivered during outage. Restarted instance recovered history and live messages.",
+    "Surviving instance accepted the same retry key without duplicating history and delivered during outage. Restarted instance recovered history and live messages.",
   );
 }
 
